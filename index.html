@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Euhhh</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;height:100%;background:#111;}
+canvas{display:block;}
+#chat{position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.85);padding:10px;border-radius:10px;font-family:sans-serif;max-width:300px;}
+#controls{position:absolute;bottom:10px;left:10px;}
+button{margin:4px;padding:8px 14px;font-size:14px;border-radius:8px;border:none;cursor:pointer;background:#ff0;}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="chat">🐱 Salut !</div>
+<div id="controls">
+  <button id="spawnBalls">Spawn Boules</button>
+  <button id="reset">Reset</button>
+</div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+const W=canvas.width,H=canvas.height;
+
+// --- SONS ---
+const bounceSound = new Audio("bounce.mp3"); // même dossier
+const plasmaSound = new Audio("plasma.mp3"); // même dossier
+
+// Jouer bounce toutes les 3 secondes
+setInterval(()=>{ bounceSound.play(); }, 3000);
+
+// --- CHAT ---
+const chatBox=document.getElementById("chat");
+const phrases=["Haha !","Boing !","Impossible de t'arrêter 😂","Tu vas exploser !","Chat chaotique 🐱"];
+function chatSay(){ chatBox.innerText="🐱 "+phrases[Math.floor(Math.random()*phrases.length)]; }
+setInterval(chatSay,2000);
+
+// --- GRAVITÉ ---
+let gravity={x:0,y:0.5};
+const gravDirs=[
+  {x:0,y:0.5},{x:0,y:-0.5},{x:-0.5,y:0},{x:0.5,y:0},
+  {x:0.7,y:-0.7},{x:-0.7,y:0.7},{x:0.6,y:0.4},{x:-0.6,y:-0.4}
+];
+function changeGravity(){ let g=gravDirs[Math.floor(Math.random()*gravDirs.length)]; gravity.x=g.x; gravity.y=g.y; }
+setInterval(changeGravity,1000);
+
+// --- BOULES ---
+class Ball{
+  constructor(x,y,vx,vy,r,color){
+    this.x=x; this.y=y; this.vx=vx; this.vy=vy; this.r=r; this.color=color;
+  }
+  update(){
+    this.vx+=gravity.x; this.vy+=gravity.y;
+    this.x+=this.vx; this.y+=this.vy;
+
+    // rebonds sur murs
+    if(this.x-this.r<0){ this.x=this.r; this.vx*=-1.5; this.vy*=1.05; spawnParticles(this.x,this.y); }
+    if(this.x+this.r>W){ this.x=W-this.r; this.vx*=-1.5; this.vy*=1.05; spawnParticles(this.x,this.y); }
+    if(this.y-this.r<0){ this.y=this.r; this.vy*=-1.7; this.vx*=1.05; spawnParticles(this.x,this.y); }
+    if(this.y+this.r>H){ this.y=H-this.r; this.vy*=-1.7; this.vx*=1.05; spawnParticles(this.x,this.y); }
+  }
+  draw(){ ctx.beginPath(); ctx.fillStyle=this.color; ctx.arc(this.x,this.y,this.r,0,Math.PI*2); ctx.fill(); }
+}
+
+// --- PARTICULES ---
+let particles=[];
+function spawnParticles(px,py){
+  for(let i=0;i<8;i++){
+    particles.push({
+      x:px, y:py,
+      vx:(Math.random()-0.5)*15,
+      vy:(Math.random()-0.5)*15,
+      r:Math.random()*8+3,
+      color:`hsl(${Math.random()*360},100%,50%)`,
+      life:60
+    });
+  }
+}
+
+// --- TABLEAU DE BOULES ---
+let balls=[new Ball(W/2,H/2,12,10,25,"cyan")];
+
+// --- BOUTONS ---
+document.getElementById("spawnBalls").addEventListener("click",()=>{
+  for(let i=0;i<3;i++){
+    balls.push(new Ball(Math.random()*W,Math.random()*H,(Math.random()-0.5)*20,(Math.random()-0.5)*20,Math.random()*20+10,`hsl(${Math.random()*360},100%,50%)`));
+  }
+  plasmaSound.play();
+  chatSay();
+});
+
+document.getElementById("reset").addEventListener("click",()=>{
+  balls=[new Ball(W/2,H/2,12,10,25,"cyan")]; particles=[];
+  plasmaSound.play();
+  chatSay("Reset !");
+});
+
+// --- LOOP PRINCIPAL ---
+function loop(){
+  ctx.fillStyle="rgba(0,0,0,0.25)";
+  ctx.fillRect(0,0,W,H);
+
+  for(let b of balls){ b.update(); b.draw(); }
+
+  for(let i=particles.length-1;i>=0;i--){
+    let p=particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.3;
+    ctx.beginPath(); ctx.fillStyle=p.color; ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    p.life--; if(p.life<=0) particles.splice(i,1);
+  }
+
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
